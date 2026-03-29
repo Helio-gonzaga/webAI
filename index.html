@@ -1,76 +1,61 @@
-<output id="output"></output>
-<button id="start">Iniciar IA</button>
+<!DOCTYPE html>
+<html lang="pt-BR">
 
-<script src="https://cdn.jsdelivr.net/npm/markdown@0.5.0/lib/markdown.min.js"></script>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web AI Demo</title>
+    <link rel="stylesheet" href="style.css">
+</head>
 
-<script>
-const output = document.getElementById('output');
-const button = document.getElementById('start');
+<body>
+    <div class="container">
+        <h1>🤖 Web AI Demo</h1>
 
-button.addEventListener('click', async () => {
-    try {
-        if (!window.LanguageModel) {
-            output.innerHTML = "❌ LanguageModel não disponível.";
-            return;
-        }
+        <form id="question-form">
+            <div class="parameters">
+                <div class="param-group">
+                    <label for="temperature">Temperature: <span id="temp-value" class="value-display"></span></label>
+                    <input type="range" id="temperature" name="temperature" step="0.1">
+                    <div class="param-description">Controla a criatividade das respostas. Valores baixos = mais focado,
+                        valores altos = mais criativo</div>
+                </div>
 
-        output.innerHTML = "🔍 Verificando modelo...";
+                <div class="param-group">
+                    <label for="topK">Top K: <span id="topk-value" class="value-display"></span></label>
+                    <input type="number" id="topK" name="topK">
+                    <div class="param-description">Limita a seleção às K palavras mais prováveis. Valores menores = mais
+                        previsível</div>
+                </div>
+            </div>
 
-        let params = await LanguageModel.params();
+            <div class="file-input-group">
+                <label>📎 Anexar Arquivo (Imagem ou Áudio em inglês):</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="file-input" accept="image/*,audio/*" hidden>
+                    <button type="button" class="file-upload-btn" id="file-upload-btn">
+                        <span class="upload-icon">📁</span>
+                        <span class="upload-text">Escolher arquivo</span>
+                    </button>
+                    <span class="file-selected-name" id="file-selected-name"></span>
+                </div>
+                <div class="file-preview" id="file-preview"></div>
+            </div>
 
-        // 🔁 Espera modelo ficar disponível
-        let retries = 0;
-        while (!params && retries < 10) {
-            output.innerHTML = "📦 Baixando modelo... aguarde...";
-            await new Promise(r => setTimeout(r, 2000));
-            params = await LanguageModel.params();
-            retries++;
-        }
+            <label for="question">Converse com ela:</label>
+            <textarea name="question" id="question" placeholder="Digite sua pergunta aqui..."></textarea>
 
-        // 🔧 fallback
-        const temperature = params?.defaultTemperature ?? 0.7;
-        const topK = params?.defaultTopK ?? 40;
+            <button type="submit" id="ask-button">Enviar</button>
+        </form>
 
-        output.innerHTML = "⚙️ Inicializando IA...";
+        <div id="output"></div>
 
-        const session = await LanguageModel.create({
-            expectedInputLanguages: ["pt"],
-            expectedOutputLanguages: ["en"],
-            temperature,
-            topK,
-            initialPrompts: [
-                {
-                    role: 'system',
-                    content: `You are a helpful assistant.`
-                }
-            ]
-        });
+        <footer class="copyright">
+            Erick Wendel - Engenharia de Software com IA Aplicada - UNIPDS - <span id="year"></span>
+        </footer>
+    </div>
 
-        output.innerHTML = "💬 Gerando resposta...";
+    <script type="module" src="./index.js"></script>
+</body>
 
-        const stream = await session.promptStreaming([
-            {
-                role: 'user',
-                content: "O que é um Objeto em javascript"
-            }
-        ]);
-
-        let fullText = "";
-        output.innerHTML = "";
-
-        for await (const token of stream) {
-            fullText += token;
-            output.innerHTML = markdown.toHTML(fullText);
-        }
-
-    } catch (err) {
-        console.error(err);
-
-        output.innerHTML = `
-            ❌ Erro:<br><br>
-            ${err.message}<br><br>
-            💡 Dica: mantenha a aba aberta até o modelo terminar de baixar.
-        `;
-    }
-});
-</script>
+</html>

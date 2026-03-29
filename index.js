@@ -1,37 +1,26 @@
-import { View } from './view.js';
-import { TranslationService } from './translationService.js';
+import { AIService } from './services/aiService.js';
+import { TranslationService } from './services/translationService.js';
+import { View } from './views/view.js';
+import { FormController } from './controllers/formController.js';
 
-const view = new View();
-const service = new TranslationService();
+(async function main() {
+    const aiService = new AIService();
+    const translationService = new TranslationService();
+    const view = new View();
 
-let initialized = false;
+    view.setYear();
 
-view.setYear();
-
-view.onFormSubmit(async (event) => {
-    event.preventDefault();
-
-    const question = view.getQuestionText();
-    if (!question) return;
-
-    try {
-        // 🔥 PRIMEIRO CLICK → inicializa IA
-        if (!initialized) {
-            view.setOutput("⏳ Inicializando IA (pode demorar na primeira vez...)");
-
-            await service.initialize();
-
-            initialized = true;
-        }
-
-        view.setOutput("💬 Processando...");
-
-        const translated = await service.translateToPortuguese(question);
-
-        view.setOutput(`Pergunta:\n${question}\n\nTradução:\n${translated}`);
-
-    } catch (err) {
-        console.error(err);
-        view.setOutput(`❌ ${err.message}`);
+    const errors = await aiService.checkRequirements();
+    if (errors) {
+        view.showError(errors);
+        return;
     }
-});
+
+    const params = await aiService.getParams();
+    view.initializeParameters(params);
+
+    const controller = new FormController(aiService, translationService, view);
+    controller.setupEventListeners();
+
+    console.log('Application initialized successfully');
+})();

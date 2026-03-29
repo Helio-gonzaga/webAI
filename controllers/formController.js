@@ -7,7 +7,6 @@ export class FormController {
     }
 
     setupEventListeners() {
-        // Update display values for range inputs
         this.view.onTemperatureChange((e) => {
             this.view.updateTemperatureDisplay(e.target.value);
         });
@@ -16,7 +15,6 @@ export class FormController {
             this.view.updateTopKDisplay(e.target.value);
         });
 
-        // File input handlers
         this.view.onFileChange((event) => {
             this.view.handleFilePreview(event);
         });
@@ -25,7 +23,7 @@ export class FormController {
             this.view.triggerFileInput();
         });
 
-        // Form submit handler
+        // 🔥 FORM SUBMIT (CORRIGIDO)
         this.view.onFormSubmit(async (event) => {
             event.preventDefault();
 
@@ -34,30 +32,48 @@ export class FormController {
                 return;
             }
 
-            await this.handleSubmit();
+            try {
+                // 🔥 ESSENCIAL: criar Translator direto no evento
+                if (!this.translationService.translator) {
+                    this.view.setOutput("⏳ Inicializando tradução...");
+
+                    this.translationService.translator = await Translator.create({
+                        sourceLanguage: 'en',
+                        targetLanguage: 'pt',
+                        monitor(m) {
+                            m.addEventListener('downloadprogress', (e) => {
+                                const percent = ((e.loaded / e.total) * 100).toFixed(0);
+                                console.log(`📦 ${percent}%`);
+                            });
+                        }
+                    });
+
+                    this.translationService.languageDetector = await LanguageDetector.create();
+                }
+
+                // 🔽 depois executa fluxo normal
+                this.handleSubmit();
+
+            } catch (error) {
+                console.error(error);
+                this.view.setOutput(`Erro: ${error.message}`);
+            }
         });
     }
 
     async handleSubmit() {
         const question = this.view.getQuestionText();
 
-        if (!question.trim()) {
-            return;
-        }
-
-        // Get parameters from form
-        const temperature = this.view.getTemperature();
-        const topK = this.view.getTopK();
-        const file = this.view.getFile();
-
-        console.log('Using parameters:', { temperature, topK });
-
-        // Change button to stop mode
-        this.toggleButton(true);
-
-        this.view.setOutput('Processing your question...');
+        if (!question.trim()) return;
 
         try {
+            const temperature = this.view.getTemperature();
+            const topK = this.view.getTopK();
+            const file = this.view.getFile();
+
+            this.toggleButton(true);
+            this.view.setOutput('Processing your question...');
+
             const aiResponseChunks = await this.aiService.createSession(
                 question,
                 temperature,
@@ -65,26 +81,24 @@ export class FormController {
                 file
             );
 
-            this.view.setOutput('');
-
             let fullResponse = '';
+
             for await (const chunk of aiResponseChunks) {
-                if (this.aiService.isAborted()) {
-                    break;
-                }
-                console.log('Received chunk:', chunk);
+                if (this.aiService.isAborted()) break;
+
                 fullResponse += chunk;
                 this.view.setOutput(fullResponse);
             }
 
-            // Translate the full response to Portuguese
+            // 🔥 tradução agora segura
             if (fullResponse && !this.aiService.isAborted()) {
                 this.view.setOutput('Traduzindo resposta...');
-                const translatedResponse = await this.translationService.translateToPortuguese(fullResponse);
-                this.view.setOutput(translatedResponse);
+                const translated = await this.translationService.translateToPortuguese(fullResponse);
+                this.view.setOutput(translated);
             }
+
         } catch (error) {
-            console.error('Error during AI generation:', error);
+            console.error(error);
             this.view.setOutput(`Erro: ${error.message}`);
         }
 
