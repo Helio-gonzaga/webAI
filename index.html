@@ -1,0 +1,76 @@
+<output id="output"></output>
+<button id="start">Iniciar IA</button>
+
+<script src="https://cdn.jsdelivr.net/npm/markdown@0.5.0/lib/markdown.min.js"></script>
+
+<script>
+const output = document.getElementById('output');
+const button = document.getElementById('start');
+
+button.addEventListener('click', async () => {
+    try {
+        if (!window.LanguageModel) {
+            output.innerHTML = "❌ LanguageModel não disponível.";
+            return;
+        }
+
+        output.innerHTML = "🔍 Verificando modelo...";
+
+        let params = await LanguageModel.params();
+
+        // 🔁 Espera modelo ficar disponível
+        let retries = 0;
+        while (!params && retries < 10) {
+            output.innerHTML = "📦 Baixando modelo... aguarde...";
+            await new Promise(r => setTimeout(r, 2000));
+            params = await LanguageModel.params();
+            retries++;
+        }
+
+        // 🔧 fallback
+        const temperature = params?.defaultTemperature ?? 0.7;
+        const topK = params?.defaultTopK ?? 40;
+
+        output.innerHTML = "⚙️ Inicializando IA...";
+
+        const session = await LanguageModel.create({
+            expectedInputLanguages: ["pt"],
+            expectedOutputLanguages: ["en"],
+            temperature,
+            topK,
+            initialPrompts: [
+                {
+                    role: 'system',
+                    content: `You are a helpful assistant.`
+                }
+            ]
+        });
+
+        output.innerHTML = "💬 Gerando resposta...";
+
+        const stream = await session.promptStreaming([
+            {
+                role: 'user',
+                content: "O que é um Objeto em javascript"
+            }
+        ]);
+
+        let fullText = "";
+        output.innerHTML = "";
+
+        for await (const token of stream) {
+            fullText += token;
+            output.innerHTML = markdown.toHTML(fullText);
+        }
+
+    } catch (err) {
+        console.error(err);
+
+        output.innerHTML = `
+            ❌ Erro:<br><br>
+            ${err.message}<br><br>
+            💡 Dica: mantenha a aba aberta até o modelo terminar de baixar.
+        `;
+    }
+});
+</script>
